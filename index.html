@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hospital Information System</title>
+<style>
+:root{--bg:#f4f7fb;--card:#ffffff;--text:#1b2733;--muted:#5d6b7a;--accent:#2e6a9e;--navy:#1f3a5f;--border:#d9e2ec;--soft:#eef3f8;--ok:#2f7d4f;--warn:#b26a00;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#0f1720;--card:#18232f;--text:#e6edf5;--muted:#9aabbc;--accent:#6fb1e8;--navy:#0b2540;--border:#2a3a4a;--soft:#1f2d3b;--ok:#5fc287;--warn:#e0a14a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1720;--card:#18232f;--text:#e6edf5;--muted:#9aabbc;--accent:#6fb1e8;--navy:#0b2540;--border:#2a3a4a;--soft:#1f2d3b;--ok:#5fc287;--warn:#e0a14a;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;line-height:1.45}
+header{background:var(--navy);color:#fff;padding:18px 16px}
+header h1{margin:0;font-size:1.25rem}
+header p{margin:4px 0 0;opacity:.8;font-size:.9rem}
+main{max-width:860px;margin:0 auto;padding:14px}
+.tabs{display:flex;gap:8px;margin-bottom:14px}
+.tabs button,.chips button{border:1px solid var(--border);background:var(--card);color:var(--text);padding:9px 14px;border-radius:999px;font-size:.9rem;cursor:pointer}
+.tabs button.on,.chips button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+select{width:100%;padding:11px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:1rem;margin-bottom:14px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:12px}
+.card h2{margin:0 0 8px;font-size:1.1rem;color:var(--accent)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.k{font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.v{font-weight:600}
+.visit{border-left:4px solid var(--accent)}
+.date{font-size:.85rem;color:var(--muted)}
+.sec{margin-top:10px}
+.sec b{display:block;font-size:.8rem;color:var(--muted);text-transform:uppercase;margin-bottom:3px}
+.item{background:var(--soft);border-radius:8px;padding:8px 10px;margin-bottom:6px;font-size:.92rem}
+.tag{display:inline-block;font-size:.75rem;padding:2px 8px;border-radius:999px;border:1px solid var(--border);margin-left:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.wrap{overflow-x:auto;border:1px solid var(--border);border-radius:10px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:.85rem}
+th,td{padding:8px 10px;text-align:left;white-space:nowrap;border-bottom:1px solid var(--border)}
+th{background:var(--soft);color:var(--accent)}
+.note{font-size:.8rem;color:var(--muted);margin-top:14px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Hospital Information System</h1>
+  <p>Patient Medical History</p>
+</header>
+<main>
+  <div class="tabs">
+    <button id="t1" class="on">Patient History</button>
+    <button id="t2">Database Tables</button>
+  </div>
+  <section id="history">
+    <select id="pick"></select>
+    <div id="out"></div>
+  </section>
+  <section id="tables" hidden>
+    <div class="chips" id="chips"></div>
+    <div class="wrap" id="tbl"></div>
+  </section>
+  <p class="note">Sample data from the project database (9 tables). This page reads the same records as the SQL file.</p>
+</main>
+<script>
+var T = {
+Patient:[
+ {PatientID:1,Name:"Ahmed Ali",DOB:"1990-05-12",Gender:"Male",Address:"Riyadh",Phone:"0501111111"},
+ {PatientID:2,Name:"Sara Hassan",DOB:"1985-09-30",Gender:"Female",Address:"Jeddah",Phone:"0502222222"}],
+MedicalRecord:[
+ {RecordID:1,PatientID:1,Allergies:"Penicillin",BloodType:"O+",ChronicConditions:"Diabetes"},
+ {RecordID:2,PatientID:2,Allergies:"None",BloodType:"A-",ChronicConditions:"Asthma"}],
+Doctor:[
+ {DoctorID:1,Name:"Dr. Khalid",Specialization:"Cardiology",Department:"Heart Center"},
+ {DoctorID:2,Name:"Dr. Noura",Specialization:"Internal Medicine",Department:"Clinics"},
+ {DoctorID:3,Name:"Dr. Omar",Specialization:"Surgery",Department:"Surgery Dept"}],
+Visit:[
+ {VisitID:1,PatientID:1,VisitDate:"2026-01-10",VisitTime:"10:30",Reason:"Chest pain"},
+ {VisitID:2,PatientID:1,VisitDate:"2026-06-02",VisitTime:"09:15",Reason:"High blood sugar"},
+ {VisitID:3,PatientID:1,VisitDate:"2026-11-01",VisitTime:"11:00",Reason:"Follow-up"},
+ {VisitID:4,PatientID:2,VisitDate:"2026-11-03",VisitTime:"12:00",Reason:"Breathing difficulty"}],
+Diagnosis:[
+ {DiagnosisID:1,VisitID:1,DoctorID:1,ICDCode:"I20.9",Description:"Angina pectoris",Status:"Under treatment"},
+ {DiagnosisID:2,VisitID:2,DoctorID:2,ICDCode:"E11.9",Description:"Type 2 diabetes",Status:"Active"},
+ {DiagnosisID:3,VisitID:3,DoctorID:1,ICDCode:"I20.9",Description:"Angina pectoris",Status:"Improved"},
+ {DiagnosisID:4,VisitID:4,DoctorID:2,ICDCode:"J45.9",Description:"Asthma",Status:"Under treatment"}],
+Treatments:[
+ {TreatmentID:1,Name:"Aspirin",Dosage:"81 mg",Frequency:"Once daily",Duration:"30 days",Notes:"After meals"},
+ {TreatmentID:2,Name:"Metformin",Dosage:"500 mg",Frequency:"Twice daily",Duration:"90 days",Notes:"With food"},
+ {TreatmentID:3,Name:"Ventolin",Dosage:"2 puffs",Frequency:"When needed",Duration:"60 days",Notes:"Inhaler"}],
+Prescription:[
+ {PrescriptionID:1,DiagnosisID:1,TreatmentID:1,Quantity:30,Instructions:"Take one tablet daily"},
+ {PrescriptionID:2,DiagnosisID:2,TreatmentID:2,Quantity:60,Instructions:"Take one tablet morning and evening"},
+ {PrescriptionID:3,DiagnosisID:3,TreatmentID:1,Quantity:30,Instructions:"Continue daily"},
+ {PrescriptionID:4,DiagnosisID:4,TreatmentID:3,Quantity:1,Instructions:"Use when short of breath"}],
+LabResults:[
+ {LabResultID:1,VisitID:1,TestName:"Cholesterol",TestDate:"2026-01-10",Results:"220 mg/dL",Notes:"High"},
+ {LabResultID:2,VisitID:2,TestName:"HbA1c",TestDate:"2026-06-02",Results:"8.1 %",Notes:"Above normal"},
+ {LabResultID:3,VisitID:4,TestName:"Spirometry",TestDate:"2026-11-03",Results:"FEV1 70%",Notes:"Mild obstruction"}],
+Procedures:[
+ {ProcedureID:1,VisitID:1,ProcedureName:"Angiography",ProcedureDate:"2026-01-12",Outcome:"Successful"}]
+};
+function by(t,k,v){return T[t].filter(function(r){return r[k]===v;});}
+function one(t,k,v){return by(t,k,v)[0];}
+function cell(k,v){return '<div><div class="k">'+k+'</div><div class="v">'+v+'</div></div>';}
+
+function showPatient(id){
+  var p=one("Patient","PatientID",id), m=one("MedicalRecord","PatientID",id);
+  var h='<div class="card"><h2>'+p.Name+'</h2><div class="grid">'+
+    cell("Date of birth",p.DOB)+cell("Gender",p.Gender)+cell("Phone",p.Phone)+cell("City",p.Address)+
+    cell("Blood type",m.BloodType)+cell("Allergies",m.Allergies)+cell("Chronic conditions",m.ChronicConditions)+
+    '</div></div>';
+  var visits=by("Visit","PatientID",id).sort(function(a,b){return a.VisitDate<b.VisitDate?1:-1;});
+  h+='<h3>Visits ('+visits.length+')</h3>';
+  visits.forEach(function(v){
+    h+='<div class="card visit"><div class="date">'+v.VisitDate+' · '+v.VisitTime+'</div><h2>'+v.Reason+'</h2>';
+    var ds=by("Diagnosis","VisitID",v.VisitID);
+    if(ds.length){h+='<div class="sec"><b>Diagnosis</b>';
+      ds.forEach(function(d){
+        var doc=one("Doctor","DoctorID",d.DoctorID);
+        h+='<div class="item"><strong>'+d.Description+'</strong><span class="tag">'+d.ICDCode+'</span><span class="tag">'+d.Status+'</span><br>'+doc.Name+' · '+doc.Specialization+'</div>';
+      });
+      h+='</div><div class="sec"><b>Medicines</b>';
+      ds.forEach(function(d){
+        by("Prescription","DiagnosisID",d.DiagnosisID).forEach(function(pr){
+          var t=one("Treatments","TreatmentID",pr.TreatmentID);
+          h+='<div class="item"><strong>'+t.Name+'</strong> · '+t.Dosage+' · '+t.Frequency+' · '+t.Duration+'<br>'+pr.Instructions+'</div>';
+        });
+      });
+      h+='</div>';}
+    var ls=by("LabResults","VisitID",v.VisitID);
+    if(ls.length){h+='<div class="sec"><b>Lab results</b>';
+      ls.forEach(function(l){h+='<div class="item"><strong>'+l.TestName+'</strong>: '+l.Results+' <span class="tag">'+l.Notes+'</span></div>';});
+      h+='</div>';}
+    var ps=by("Procedures","VisitID",v.VisitID);
+    if(ps.length){h+='<div class="sec"><b>Procedures</b>';
+      ps.forEach(function(x){h+='<div class="item"><strong>'+x.ProcedureName+'</strong> · '+x.ProcedureDate+' <span class="tag">'+x.Outcome+'</span></div>';});
+      h+='</div>';}
+    h+='</div>';
+  });
+  document.getElementById("out").innerHTML=h;
+}
+
+function showTable(name){
+  var rows=T[name], cols=Object.keys(rows[0]);
+  var h='<table><thead><tr>'+cols.map(function(c){return '<th>'+c+'</th>';}).join('')+'</tr></thead><tbody>'+
+    rows.map(function(r){return '<tr>'+cols.map(function(c){return '<td>'+r[c]+'</td>';}).join('')+'</tr>';}).join('')+'</tbody></table>';
+  document.getElementById("tbl").innerHTML=h;
+  Array.prototype.forEach.call(document.querySelectorAll("#chips button"),function(b){b.classList.toggle("on",b.textContent===name);});
+}
+
+var pick=document.getElementById("pick");
+T.Patient.forEach(function(p){var o=document.createElement("option");o.value=p.PatientID;o.textContent=p.Name;pick.appendChild(o);});
+pick.onchange=function(){showPatient(Number(pick.value));};
+var chips=document.getElementById("chips");
+Object.keys(T).forEach(function(n){var b=document.createElement("button");b.textContent=n;b.onclick=function(){showTable(n);};chips.appendChild(b);});
+
+function tab(which){
+  document.getElementById("history").hidden=which!==1;
+  document.getElementById("tables").hidden=which!==2;
+  document.getElementById("t1").classList.toggle("on",which===1);
+  document.getElementById("t2").classList.toggle("on",which===2);
+}
+document.getElementById("t1").onclick=function(){tab(1);};
+document.getElementById("t2").onclick=function(){tab(2);};
+showPatient(1);
+showTable("Patient");
+</script>
+</body>
+</html>
