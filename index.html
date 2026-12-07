@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hospital Management System</title>
+<style>
+:root{--bg:#f4f7fb;--card:#fff;--tx:#1b2733;--mu:#5d6b7a;--ac:#2e6a9e;--nv:#1f3a5f;--bd:#d9e2ec;--so:#eef3f8;--rd:#c0392b}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1720;--card:#18232f;--tx:#e6edf5;--mu:#9aabbc;--ac:#6fb1e8;--nv:#0b2540;--bd:#2a3a4a;--so:#1f2d3b;--rd:#e87b6f}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;line-height:1.45}
+header{background:var(--nv);color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+header h1{margin:0;font-size:1.05rem}
+header span{font-size:.8rem;opacity:.85}
+nav{display:flex;gap:6px;overflow-x:auto;padding:10px 12px;background:var(--card);border-bottom:1px solid var(--bd)}
+nav button{white-space:nowrap}
+main{max-width:980px;margin:0 auto;padding:14px}
+button{border:1px solid var(--bd);background:var(--card);color:var(--tx);padding:8px 13px;border-radius:999px;font-size:.88rem;cursor:pointer}
+button.on,button.pri{background:var(--ac);border-color:var(--ac);color:#fff}
+button.del{color:var(--rd);border-color:var(--rd)}
+input,select{width:100%;padding:10px;border:1px solid var(--bd);border-radius:9px;background:var(--card);color:var(--tx);font-size:1rem;margin-bottom:10px}
+label{font-size:.78rem;color:var(--mu);text-transform:uppercase;display:block;margin-bottom:3px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:12px}
+.card h2{margin:0 0 8px;font-size:1.05rem;color:var(--ac)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:12px}
+.stat{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;text-align:center}
+.stat b{display:block;font-size:1.8rem;color:var(--ac)}
+.bar{display:flex;gap:8px;margin-bottom:10px;align-items:center}
+.bar input{margin:0}
+.wrap{overflow-x:auto;border:1px solid var(--bd);border-radius:10px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:.86rem}
+th,td{padding:8px 10px;text-align:left;white-space:nowrap;border-bottom:1px solid var(--bd)}
+th{background:var(--so);color:var(--ac)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.k{font-size:.72rem;color:var(--mu);text-transform:uppercase}
+.v{font-weight:600}
+.visit{border-left:4px solid var(--ac)}
+.item{background:var(--so);border-radius:8px;padding:8px 10px;margin:4px 0;font-size:.9rem}
+.sec b{display:block;font-size:.75rem;color:var(--mu);text-transform:uppercase;margin-top:8px}
+.tag{font-size:.72rem;border:1px solid var(--bd);border-radius:999px;padding:1px 8px;margin-left:5px}
+#login{max-width:340px;margin:12vh auto;padding:0 14px}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;padding:14px;z-index:5}
+#modal>div{background:var(--card);border-radius:14px;padding:18px;width:100%;max-width:420px;max-height:90vh;overflow:auto}
+.note{font-size:.78rem;color:var(--mu);margin-top:12px}
+@media print{header,nav,.bar,.noprint{display:none!important}}
+</style>
+</head>
+<body>
+
+<div id="login">
+  <div class="card">
+    <h2>🏥 Hospital Management System</h2>
+    <label>Username</label><input id="u" autocomplete="username">
+    <label>Password</label><input id="p" type="password" autocomplete="current-password">
+    <button class="pri" style="width:100%" onclick="login()">Login</button>
+    <p class="note">Demo accounts:<br>admin / admin123<br>doctor / doc123<br>reception / rec123</p>
+  </div>
+</div>
+
+<div id="app" hidden>
+  <header><h1>🏥 Hospital Management System</h1><div><span id="who"></span> <button onclick="logout()">Logout</button></div></header>
+  <nav id="nav"></nav>
+  <main id="main"></main>
+</div>
+<div id="modal"><div id="mbox"></div></div>
+
+<script>
+var KEY="hospital_app_v1";
+var S={
+ Patient:{pk:"PatientID",f:[["Name","text"],["DOB","date"],["Gender","sel",["Male","Female"]],["Address","text"],["Phone","text"]]},
+ MedicalRecord:{pk:"RecordID",f:[["PatientID","fk","Patient"],["Allergies","text"],["BloodType","text"],["ChronicConditions","text"]]},
+ Visit:{pk:"VisitID",f:[["PatientID","fk","Patient"],["VisitDate","date"],["VisitTime","time"],["Reason","text"]]},
+ Diagnosis:{pk:"DiagnosisID",f:[["VisitID","fk","Visit"],["DoctorID","fk","Doctor"],["ICDCode","text"],["Description","text"],["Status","sel",["Active","Under treatment","Improved","Resolved"]]]},
+ Prescription:{pk:"PrescriptionID",f:[["DiagnosisID","fk","Diagnosis"],["TreatmentID","fk","Treatments"],["Quantity","number"],["Instructions","text"]]},
+ LabResults:{pk:"LabResultID",f:[["VisitID","fk","Visit"],["TestName","text"],["TestDate","date"],["Results","text"],["Notes","text"]]},
+ Procedures:{pk:"ProcedureID",f:[["VisitID","fk","Visit"],["ProcedureName","text"],["ProcedureDate","date"],["Outcome","text"]]},
+ Doctor:{pk:"DoctorID",f:[["Name","text"],["Specialization","text"],["Department","text"]]},
+ Treatments:{pk:"TreatmentID",f:[["Name","text"],["Dosage","text"],["Frequency","text"],["Duration","text"],["Notes","text"]]}
+};
+var SEED={
+ Patient:[{PatientID:1,Name:"Ahmed Ali",DOB:"1990-05-12",Gender:"Male",Address:"Riyadh",Phone:"0501111111"},{PatientID:2,Name:"Sara Hassan",DOB:"1985-09-30",Gender:"Female",Address:"Jeddah",Phone:"0502222222"}],
+ MedicalRecord:[{RecordID:1,PatientID:1,Allergies:"Penicillin",BloodType:"O+",ChronicConditions:"Diabetes"},{RecordID:2,PatientID:2,Allergies:"None",BloodType:"A-",ChronicConditions:"Asthma"}],
+ Visit:[{VisitID:1,PatientID:1,VisitDate:"2026-01-10",VisitTime:"10:30",Reason:"Chest pain"},{VisitID:2,PatientID:1,VisitDate:"2026-06-02",VisitTime:"09:15",Reason:"High blood sugar"},{VisitID:3,PatientID:1,VisitDate:"2026-11-01",VisitTime:"11:00",Reason:"Follow-up"},{VisitID:4,PatientID:2,VisitDate:"2026-11-03",VisitTime:"12:00",Reason:"Breathing difficulty"}],
+ Diagnosis:[{DiagnosisID:1,VisitID:1,DoctorID:1,ICDCode:"I20.9",Description:"Angina pectoris",Status:"Under treatment"},{DiagnosisID:2,VisitID:2,DoctorID:2,ICDCode:"E11.9",Description:"Type 2 diabetes",Status:"Active"},{DiagnosisID:3,VisitID:3,DoctorID:1,ICDCode:"I20.9",Description:"Angina pectoris",Status:"Improved"},{DiagnosisID:4,VisitID:4,DoctorID:2,ICDCode:"J45.9",Description:"Asthma",Status:"Under treatment"}],
+ Prescription:[{PrescriptionID:1,DiagnosisID:1,TreatmentID:1,Quantity:30,Instructions:"Take one tablet daily"},{PrescriptionID:2,DiagnosisID:2,TreatmentID:2,Quantity:60,Instructions:"Morning and evening"},{PrescriptionID:3,DiagnosisID:3,TreatmentID:1,Quantity:30,Instructions:"Continue daily"},{PrescriptionID:4,DiagnosisID:4,TreatmentID:3,Quantity:1,Instructions:"Use when short of breath"}],
+ LabResults:[{LabResultID:1,VisitID:1,TestName:"Cholesterol",TestDate:"2026-01-10",Results:"220 mg/dL",Notes:"High"},{LabResultID:2,VisitID:2,TestName:"HbA1c",TestDate:"2026-06-02",Results:"8.1 %",Notes:"Above normal"},{LabResultID:3,VisitID:4,TestName:"Spirometry",TestDate:"2026-11-03",Results:"FEV1 70%",Notes:"Mild obstruction"}],
+ Procedures:[{ProcedureID:1,VisitID:1,ProcedureName:"Angiography",ProcedureDate:"2026-01-12",Outcome:"Successful"}],
+ Doctor:[{DoctorID:1,Name:"Dr. Khalid",Specialization:"Cardiology",Department:"Heart Center"},{DoctorID:2,Name:"Dr. Noura",Specialization:"Internal Medicine",Department:"Clinics"},{DoctorID:3,Name:"Dr. Omar",Specialization:"Surgery",Department:"Surgery Dept"}],
+ Treatments:[{TreatmentID:1,Name:"Aspirin",Dosage:"81 mg",Frequency:"Once daily",Duration:"30 days",Notes:"After meals"},{TreatmentID:2,Name:"Metformin",Dosage:"500 mg",Frequency:"Twice daily",Duration:"90 days",Notes:"With food"},{TreatmentID:3,Name:"Ventolin",Dosage:"2 puffs",Frequency:"When needed",Duration:"60 days",Notes:"Inhaler"}]
+};
+var USERS={admin:{p:"admin123",role:"Admin"},doctor:{p:"doc123",role:"Doctor"},reception:{p:"rec123",role:"Receptionist"}};
+var WRITE={Doctor:["Diagnosis","Prescription","LabResults","Procedures","Treatments"],Receptionist:["Patient","MedicalRecord","Visit"]};
+var DB,role="",cur="Dashboard";
+
+function load(){try{DB=JSON.parse(localStorage.getItem(KEY))}catch(e){DB=null}if(!DB)DB=JSON.parse(JSON.stringify(SEED))}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}}
+function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
+function $(i){return document.getElementById(i)}
+function find(t,id){return DB[t].filter(function(r){return r[S[t].pk]==id})[0]}
+function by(t,k,v){return DB[t].filter(function(r){return r[k]==v})}
+function can(t){return role=="Admin"||(WRITE[role]||[]).indexOf(t)>-1}
+function lab(t,r){
+  if(!r)return"";
+  var m={Patient:"Name",Doctor:"Name",Treatments:"Name",Diagnosis:"Description"};
+  if(m[t])return r[m[t]];
+  if(t=="Visit"){var p=find("Patient",r.PatientID);return r.VisitDate+" - "+(p?p.Name:"")+" ("+r.Reason+")"}
+  return r[S[t].pk];
+}
+function cellText(f,r){return f[1]=="fk"?lab(f[2],find(f[2],r[f[0]])):r[f[0]]}
+
+function login(){
+  var u=USERS[$("u").value.trim().toLowerCase()];
+  if(!u||u.p!==$("p").value){alert("Wrong username or password");return}
+  role=u.role;load();
+  $("login").hidden=true;$("app").hidden=false;
+  $("who").textContent=$("u").value.trim()+" ("+role+")";
+  var tabs=["Dashboard","History"].concat(Object.keys(S));
+  $("nav").innerHTML=tabs.map(function(t){return '<button data-t="'+t+'" onclick="show(\''+t+'\')">'+t+'</button>'}).join("");
+  show("Dashboard");
+}
+function logout(){role="";$("app").hidden=true;$("login").hidden=false;$("p").value=""}
+
+function show(v){
+  cur=v;
+  Array.prototype.forEach.call($("nav").children,function(b){b.className=b.getAttribute("data-t")==v?"on":""});
+  if(v=="Dashboard")dash();else if(v=="History")hist();else tableView(v);
+  window.scrollTo(0,0);
+}
+
+function dash(){
+  var h='<div class="stats">'+["Patient","Visit","Diagnosis","Doctor"].map(function(t){return '<div class="stat"><b>'+DB[t].length+'</b>'+t+(t=="Patient"||t=="Doctor"?"s":"")+'</div>'}).join("")+'</div>';
+  h+='<div class="card"><h2>Recent visits</h2>'+DB.Visit.slice().sort(function(a,b){return a.VisitDate<b.VisitDate?1:-1}).slice(0,5).map(function(v){
+    var p=find("Patient",v.PatientID);return '<div class="item"><strong>'+esc(p?p.Name:"")+'</strong> - '+esc(v.Reason)+' <span class="tag">'+esc(v.VisitDate)+'</span></div>'}).join("")+'</div>';
+  h+='<p class="note">Logged in as '+role+'. '+(role=="Admin"?'You can add, edit and delete in all tables. ':role=="Doctor"?'You can edit Diagnosis, Prescription, LabResults, Procedures and Treatments. ':'You can edit Patient, MedicalRecord and Visit. ')+'Data is saved in this browser.</p>';
+  if(role=="Admin")h+='<button class="del" onclick="resetData()">Reset sample data</button>';
+  $("main").innerHTML=h;
+}
+function resetData(){if(confirm("Reset all data to the sample data?")){DB=JSON.parse(JSON.stringify(SEED));save();show("Dashboard")}}
+
+function tableView(t){
+  var h='<div class="bar"><input id="q" placeholder="Search '+t+'..." oninput="rows(\''+t+'\')">'+(can(t)?'<button class="pri" onclick="openForm(\''+t+'\')">+ Add</button>':'')+'</div><div class="wrap" id="rows"></div>';
+  $("main").innerHTML=h;rows(t);
+}
+function rows(t){
+  var q=($("q").value||"").toLowerCase(),f=S[t].f;
+  var list=DB[t].filter(function(r){return f.some(function(x){return String(cellText(x,r)).toLowerCase().indexOf(q)>-1})});
+  var h='<table><thead><tr><th>ID</th>'+f.map(function(x){return'<th>'+x[0]+'</th>'}).join("")+(can(t)?'<th></th>':'')+'</tr></thead><tbody>';
+  h+=list.map(function(r){var id=r[S[t].pk];
+    return'<tr><td>'+id+'</td>'+f.map(function(x){return'<td>'+esc(cellText(x,r))+'</td>'}).join("")+(can(t)?'<td><button onclick="openForm(\''+t+'\','+id+')">Edit</button> <button class="del" onclick="del(\''+t+'\','+id+')">Delete</button></td>':'')+'</tr>'}).join("");
+  $("rows").innerHTML=h+'</tbody></table>'+(list.length?'':'<p style="padding:12px">No records.</p>');
+}
+
+function openForm(t,id){
+  var r=id?find(t,id):{},h='<h3>'+(id?"Edit ":"Add ")+t+'</h3>';
+  S[t].f.forEach(function(f,i){
+    var v=r[f[0]]==null?"":r[f[0]];h+='<label>'+f[0]+'</label>';
+    if(f[1]=="fk")h+='<select id="f'+i+'">'+DB[f[2]].map(function(x){var k=x[S[f[2]].pk];return'<option value="'+k+'"'+(k==v?" selected":"")+'>'+esc(lab(f[2],x))+'</option>'}).join("")+'</select>';
+    else if(f[1]=="sel")h+='<select id="f'+i+'">'+f[2].map(function(o){return'<option'+(o==v?" selected":"")+'>'+o+'</option>'}).join("")+'</select>';
+    else h+='<input id="f'+i+'" type="'+f[1]+'" value="'+esc(v)+'">';
+  });
+  h+='<div class="bar"><button class="pri" onclick="saveForm(\''+t+'\','+(id||0)+')">Save</button><button onclick="closeModal()">Cancel</button></div>';
+  $("mbox").innerHTML=h;$("modal").style.display="flex";
+}
+function closeModal(){$("modal").style.display="none"}
+function saveForm(t,id){
+  var o=id?find(t,id):{},ok=true;
+  S[t].f.forEach(function(f,i){
+    var v=$("f"+i).value;
+    if(f[1]=="fk"||f[1]=="number")v=Number(v);
+    if(v===""||(f[1]=="fk"&&!v))ok=ok&&(f[1]!="fk"&&i>0);
+    o[f[0]]=v;
+  });
+  if(!ok){alert("Please fill all required fields (and add the related record first if a list is empty).");return}
+  if(!id){var m=0;DB[t].forEach(function(r){m=Math.max(m,r[S[t].pk])});o[S[t].pk]=m+1;DB[t].push(o)}
+  save();closeModal();show(cur);
+}
+function del(t,id){
+  for(var k in S)for(var i=0;i<S[k].f.length;i++){var f=S[k].f[i];
+    if(f[1]=="fk"&&f[2]==t&&by(k,f[0],id).length){alert("Cannot delete: this record is used in "+k+".");return}}
+  if(!confirm("Delete this record?"))return;
+  DB[t]=DB[t].filter(function(r){return r[S[t].pk]!=id});save();show(cur);
+}
+
+function hist(){
+  var h='<div class="bar noprint"><select id="hp" style="margin:0" onchange="hview()">'+DB.Patient.map(function(p){return'<option value="'+p.PatientID+'">'+esc(p.Name)+'</option>'}).join("")+'</select><button onclick="window.print()">Print</button></div><div id="hout"></div>';
+  $("main").innerHTML=h;if(DB.Patient.length)hview();
+}
+function hview(){
+  var id=Number($("hp").value),p=find("Patient",id),m=by("MedicalRecord","PatientID",id)[0]||{};
+  function c(k,v){return'<div><div class="k">'+k+'</div><div class="v">'+esc(v)+'</div></div>'}
+  var h='<div class="card"><h2>'+esc(p.Name)+'</h2><div class="grid">'+c("Date of birth",p.DOB)+c("Gender",p.Gender)+c("Phone",p.Phone)+c("City",p.Address)+c("Blood type",m.BloodType)+c("Allergies",m.Allergies)+c("Chronic conditions",m.ChronicConditions)+'</div></div>';
+  var vs=by("Visit","PatientID",id).sort(function(a,b){return a.VisitDate<b.VisitDate?1:-1});
+  h+='<h3>Visits ('+vs.length+')</h3>';
+  vs.forEach(function(v){
+    h+='<div class="card visit"><div class="k">'+esc(v.VisitDate)+' '+esc(v.VisitTime)+'</div><h2>'+esc(v.Reason)+'</h2>';
+    var ds=by("Diagnosis","VisitID",v.VisitID);
+    if(ds.length){h+='<div class="sec"><b>Diagnosis</b>'+ds.map(function(d){var o=find("Doctor",d.DoctorID)||{};return'<div class="item"><strong>'+esc(d.Description)+'</strong><span class="tag">'+esc(d.ICDCode)+'</span><span class="tag">'+esc(d.Status)+'</span><br>'+esc(o.Name)+' - '+esc(o.Specialization)+'</div>'}).join("")+'</div>';
+      var ms="";ds.forEach(function(d){by("Prescription","DiagnosisID",d.DiagnosisID).forEach(function(pr){var t=find("Treatments",pr.TreatmentID)||{};ms+='<div class="item"><strong>'+esc(t.Name)+'</strong> - '+esc(t.Dosage)+' - '+esc(t.Frequency)+' - '+esc(t.Duration)+'<br>'+esc(pr.Instructions)+'</div>'})});
+      if(ms)h+='<div class="sec"><b>Medicines</b>'+ms+'</div>';}
+    var ls=by("LabResults","VisitID",v.VisitID);
+    if(ls.length)h+='<div class="sec"><b>Lab results</b>'+ls.map(function(l){return'<div class="item"><strong>'+esc(l.TestName)+'</strong>: '+esc(l.Results)+'<span class="tag">'+esc(l.Notes)+'</span></div>'}).join("")+'</div>';
+    var ps=by("Procedures","VisitID",v.VisitID);
+    if(ps.length)h+='<div class="sec"><b>Procedures</b>'+ps.map(function(x){return'<div class="item"><strong>'+esc(x.ProcedureName)+'</strong> - '+esc(x.ProcedureDate)+'<span class="tag">'+esc(x.Outcome)+'</span></div>'}).join("")+'</div>';
+    h+='</div>';
+  });
+  $("hout").innerHTML=h;
+}
+$("p").addEventListener("keydown",function(e){if(e.key=="Enter")login()});
+</script>
+</body>
+</html>
