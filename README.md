@@ -49,7 +49,7 @@ The database contains **11 tables**:
 
 ## 4. Entity Relationship Diagram (ERD)
 
-![ERD](Hospital_ER.jpeg)
+![ERD](IMG_4562.jpeg)
 
 ### How to read the diagram
 
