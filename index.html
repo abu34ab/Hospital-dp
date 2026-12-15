@@ -43,6 +43,7 @@ th{background:var(--so);color:var(--ac)}
 #modal>div{background:var(--card);border-radius:14px;padding:18px;width:100%;max-width:420px;max-height:90vh;overflow:auto}
 .badge{display:inline-block;padding:2px 12px;border-radius:999px;font-size:.78rem;font-weight:700;color:#fff;margin-left:8px;vertical-align:middle}
 .b-ok{background:#2f7d4f}.b-warn{background:#b26a00}.b-bad{background:#c0392b}
+.banner{padding:14px 16px;border-radius:12px;color:#fff;font-weight:700;font-size:1.05rem;margin-bottom:12px}
 .note{font-size:.78rem;color:var(--mu);margin-top:12px}
 @media print{header,nav,.bar,.noprint{display:none!important}}
 </style>
@@ -177,9 +178,10 @@ function del(t,id){
 }
 
 function hist(){
-  var h='<div class="bar noprint"><select id="hp" style="margin:0" onchange="hview()">'+DB.Patient.map(function(p){return'<option value="'+p.PatientID+'">'+esc(p.Name)+'</option>'}).join("")+'</select><button onclick="window.print()">Print</button></div><div id="hout"></div>';
-  $("main").innerHTML=h;if(DB.Patient.length)hview();
+  var h='<div class="bar noprint"><select id="hp" style="margin:0" onchange="hreset()">'+DB.Patient.map(function(p){return'<option value="'+p.PatientID+'">'+esc(p.Name)+'</option>'}).join("")+'</select><button class="pri" onclick="hview()">Check patient</button><button onclick="window.print()">Print</button></div><div id="hout"></div>';
+  $("main").innerHTML=h;hreset();
 }
+function hreset(){$("hout").innerHTML='<div class="card"><div class="item">Choose a patient, then press <strong>Check patient</strong> to see the insurance result and the medical history.</div></div>'}
 function hview(){
   var id=Number($("hp").value),p=find("Patient",id),m=by("MedicalRecord","PatientID",id)[0]||{},today=new Date().toISOString().slice(0,10);
   function c(k,v){return'<div><div class="k">'+k+'</div><div class="v">'+esc(v)+'</div></div>'}
@@ -194,7 +196,8 @@ function hview(){
   var ins=by("Insurance","PatientID",id).sort(function(a,b){return a.EndDate<b.EndDate?1:-1})[0];
   var st=!ins?"Not insured":(ins.EndDate>=today?"Insured":"Expired"),bc=st=="Insured"?"b-ok":st=="Expired"?"b-warn":"b-bad",badge=' <span class="badge '+bc+'">'+st+'</span>';
   var insCard='<div class="card"><h2>Medical insurance'+badge+'</h2>'+(ins?'<div class="grid">'+c("Company",ins.Company)+c("Policy number",ins.PolicyNumber)+c("Coverage class",ins.CoverageClass)+c("Valid from",ins.StartDate)+c("Valid until",ins.EndDate)+'</div>':'<div class="item">No insurance policy on file for this patient.</div>')+'</div>';
-  var h='<div class="card"><h2>'+esc(p.Name)+badge+'</h2><div class="grid">'+c("Date of birth",p.DOB)+c("Gender",p.Gender)+c("Phone",p.Phone)+c("City",p.Address)+c("Blood type",m.BloodType)+c("Allergies",m.Allergies)+c("Chronic conditions",m.ChronicConditions)+'</div></div>';
+  var banner='<div class="banner '+bc+'">'+(st=="Insured"?"&#10004; "+esc(p.Name)+" HAS valid medical insurance - "+esc(ins.Company)+", valid until "+esc(ins.EndDate):st=="Expired"?"! "+esc(p.Name)+" had medical insurance, but it EXPIRED on "+esc(ins.EndDate)+" ("+esc(ins.Company)+")":"&#10006; "+esc(p.Name)+" has NO medical insurance")+'</div>';
+  var h=banner+'<div class="card"><h2>'+esc(p.Name)+badge+'</h2><div class="grid">'+c("Date of birth",p.DOB)+c("Gender",p.Gender)+c("Phone",p.Phone)+c("City",p.Address)+c("Blood type",m.BloodType)+c("Allergies",m.Allergies)+c("Chronic conditions",m.ChronicConditions)+'</div></div>';
   h+=insCard;
   h+='<div class="card"><h2>Hospitals visited ('+Object.keys(hs).length+')</h2>'+Object.keys(hs).map(function(k){return'<div class="item"><strong>'+esc(k)+'</strong> - '+esc(hs[k].city)+'<span class="tag">'+hs[k].n+' visit'+(hs[k].n>1?'s':'')+'</span><span class="tag">last: '+esc(hs[k].last)+'</span></div>'}).join("")+'</div>';
   h+='<div class="card"><h2>Current medications</h2>'+(cm||'<div class="item">No current medications.</div>')+'</div>';
